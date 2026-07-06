@@ -1,0 +1,15 @@
+{
+  "name": "ARISE — Hunter Training System",
+  "short_name": "ARISE",
+  "description": "Solo Leveling style workout tracker. Complete the daily quest. Level up. Arise.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04060e",
+  "theme_color": "#04060e",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

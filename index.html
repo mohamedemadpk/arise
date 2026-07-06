@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARISE — Hunter Training System</title>
+<meta name="theme-color" content="#04060e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#04060e;
+  --panel:rgba(8,16,34,.92);
+  --panel-2:rgba(10,20,42,.85);
+  --line:#1b3a6b;
+  --glow:#4dc9ff;
+  --glow-soft:rgba(77,201,255,.35);
+  --glow-dim:rgba(77,201,255,.12);
+  --text:#cfe8ff;
+  --text-dim:#6f93bd;
+  --gold:#ffd76a;
+  --danger:#ff5d6c;
+  --ok:#5dff9e;
+  --purple:#9d6bff;
+  --purple-soft:rgba(157,107,255,.35);
+  --purple-dim:rgba(157,107,255,.12);
+  --font-ui:'Rajdhani',system-ui,sans-serif;
+  --font-title:'Orbitron','Rajdhani',system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-ui);
+  overflow-x:hidden;
+  min-height:100vh;
+}
+
+/* ============ BACKGROUND FX ============ */
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+.vignette{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 40%, transparent 40%, rgba(2,4,10,.85) 100%)}
+.grid-floor{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.14;
+  background-image:linear-gradient(rgba(77,201,255,.25) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(77,201,255,.25) 1px, transparent 1px);
+  background-size:52px 52px;
+  mask-image:radial-gradient(ellipse at 50% 45%, black 0%, transparent 72%);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 45%, black 0%, transparent 72%);
+  animation:gridDrift 24s linear infinite}
+@keyframes gridDrift{from{background-position:0 0,0 0}to{background-position:0 52px,52px 0}}
+
+/* ============ SYSTEM WINDOW ============ */
+.sys-window{
+  position:relative;
+  background:var(--panel);
+  border:1px solid var(--line);
+  box-shadow:0 0 0 1px rgba(77,201,255,.15), 0 0 26px rgba(77,201,255,.13), inset 0 0 42px rgba(20,60,130,.18);
+  backdrop-filter:blur(8px);
+  clip-path:polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px);
+  padding:2px;
+}
+.sys-window::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg, rgba(77,201,255,.08), transparent 22%, transparent 78%, rgba(77,201,255,.06));
+}
+.sys-window::after{content:'';position:absolute;left:0;right:0;top:0;height:2px;pointer-events:none;
+  background:linear-gradient(90deg, transparent, var(--glow), transparent);
+  animation:topScan 3.2s ease-in-out infinite;opacity:.75}
+@keyframes topScan{0%,100%{transform:translateX(-30%);opacity:.25}50%{transform:translateX(30%);opacity:.9}}
+
+.corner{position:absolute;width:14px;height:14px;pointer-events:none;z-index:3}
+.corner::before,.corner::after{content:'';position:absolute;background:var(--glow);box-shadow:0 0 8px var(--glow)}
+.corner::before{width:100%;height:2px}
+.corner::after{width:2px;height:100%}
+.corner.tl{top:6px;left:6px}
+.corner.tr{top:6px;right:6px;transform:scaleX(-1)}
+.corner.bl{bottom:6px;left:6px;transform:scaleY(-1)}
+.corner.br{bottom:6px;right:6px;transform:scale(-1)}
+
+.sys-head{
+  display:flex;align-items:center;gap:12px;
+  padding:14px 22px 10px;
+  border-bottom:1px solid rgba(77,201,255,.22);
+  position:relative;
+}
+.sys-head .icon{
+  width:30px;height:30px;flex:none;
+  border:2px solid var(--glow);border-radius:50%;
+  display:grid;place-items:center;
+  color:var(--glow);font-weight:700;font-size:19px;font-family:var(--font-title);
+  text-shadow:0 0 10px var(--glow);
+  box-shadow:0 0 12px var(--glow-soft), inset 0 0 8px var(--glow-dim);
+  animation:iconPulse 2s ease-in-out infinite;
+}
+@keyframes iconPulse{0%,100%{box-shadow:0 0 10px var(--glow-soft), inset 0 0 8px var(--glow-dim)}50%{box-shadow:0 0 22px var(--glow-soft), inset 0 0 14px var(--glow-dim)}}
+.sys-head .title{
+  font-family:var(--font-title);font-size:15px;letter-spacing:.42em;
+  color:var(--glow);text-shadow:0 0 14px var(--glow-soft);
+  text-transform:uppercase;font-weight:700;
+}
+.sys-body{padding:18px 24px 22px}
+
+/* window materialize animation */
+@keyframes winIn{
+  0%{opacity:0;transform:scaleY(.02) scaleX(.6);filter:brightness(3) blur(6px)}
+  45%{opacity:1;transform:scaleY(.03) scaleX(1.02);filter:brightness(2.4) blur(2px)}
+  70%{transform:scaleY(1.04) scaleX(1);filter:brightness(1.4) blur(0)}
+  100%{opacity:1;transform:scale(1);filter:brightness(1)}
+}
+.win-in{animation:winIn .55s cubic-bezier(.2,.9,.25,1.2) both}
+@keyframes winOut{
+  0%{opacity:1;transform:scale(1)}
+  40%{opacity:1;transform:scaleY(.05) scaleX(1.03);filter:brightness(2.6)}
+  100%{opacity:0;transform:scaleY(.01) scaleX(.5);filter:brightness(4) blur(6px)}
+}
+.win-out{animation:winOut .4s cubic-bezier(.6,0,.9,.4) both}
+
+/* ============ LAYOUT ============ */
+#app{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:26px 18px 90px;display:none}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  margin-bottom:22px;
+}
+.brand{font-family:var(--font-title);font-size:20px;letter-spacing:.5em;color:var(--glow);
+  text-shadow:0 0 18px var(--glow-soft);font-weight:900}
+.brand small{display:block;font-size:9px;letter-spacing:.6em;color:var(--text-dim);margin-top:4px;font-weight:500}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab-btn{
+  font-family:var(--font-title);font-size:11px;letter-spacing:.28em;text-transform:uppercase;
+  background:transparent;color:var(--text-dim);border:1px solid var(--line);
+  padding:10px 20px;cursor:pointer;position:relative;transition:all .25s;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+}
+.tab-btn:hover{color:var(--text);border-color:var(--glow);box-shadow:0 0 12px var(--glow-dim)}
+.tab-btn.active{color:var(--glow);border-color:var(--glow);background:rgba(77,201,255,.08);
+  box-shadow:0 0 16px var(--glow-dim), inset 0 0 12px var(--glow-dim);text-shadow:0 0 8px var(--glow-soft)}
+.grid{display:grid;grid-template-columns:1fr;gap:22px}
+@media(min-width:900px){.grid.two{grid-template-columns:5fr 7fr}}
+.page{display:none}
+.page.active{display:block}
+
+/* ============ STATUS WINDOW ============ */
+.status-top{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.lvl-ring{
+  width:110px;height:110px;flex:none;position:relative;
+  display:grid;place-items:center;
+}
+.lvl-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.lvl-ring .num{font-family:var(--font-title);font-size:34px;font-weight:900;color:#fff;
+  text-shadow:0 0 18px var(--glow);line-height:1}
+.lvl-ring .lbl{position:absolute;bottom:16px;font-size:9px;letter-spacing:.4em;color:var(--text-dim)}
+.id-block{flex:1;min-width:200px}
+.hunter-name{font-family:var(--font-title);font-size:22px;font-weight:700;letter-spacing:.14em;color:#fff;
+  text-shadow:0 0 14px var(--glow-soft)}
+.hunter-sub{display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.rank-badge{
+  font-family:var(--font-title);font-weight:900;font-size:13px;letter-spacing:.2em;
+  padding:4px 14px;border:1px solid currentColor;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  text-shadow:0 0 10px currentColor;box-shadow:0 0 12px -2px currentColor, inset 0 0 8px -4px currentColor;
+}
+.job-title{font-size:13px;letter-spacing:.24em;color:var(--text-dim);text-transform:uppercase}
+.bars{display:flex;flex-direction:column;gap:10px;margin:16px 0 4px}
+.bar-row{display:grid;grid-template-columns:38px 1fr 90px;gap:10px;align-items:center}
+.bar-row .k{font-family:var(--font-title);font-size:11px;letter-spacing:.2em;color:var(--text-dim)}
+.bar-row .v{font-size:13px;text-align:right;color:var(--text-dim);font-variant-numeric:tabular-nums}
+.bar{height:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);position:relative;overflow:hidden;
+  clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.bar .fill{height:100%;transition:width .6s cubic-bezier(.2,.8,.3,1);position:relative}
+.bar .fill::after{content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);
+  transform:translateX(-100%);animation:shimmer 2.4s ease-in-out infinite}
+@keyframes shimmer{to{transform:translateX(100%)}}
+.fill.hp{background:linear-gradient(90deg,#c0263c,#ff5d6c);box-shadow:0 0 12px rgba(255,93,108,.5)}
+.fill.mp{background:linear-gradient(90deg,#2451c9,#4dc9ff);box-shadow:0 0 12px rgba(77,201,255,.5)}
+.fill.xp{background:linear-gradient(90deg,#7c3cff,#c69bff);box-shadow:0 0 12px rgba(157,107,255,.55)}
+.fill.q{background:linear-gradient(90deg,#1e7f8f,#4dc9ff);box-shadow:0 0 10px rgba(77,201,255,.45)}
+
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px}
+.stat-cell{
+  border:1px solid var(--line);background:var(--panel-2);padding:12px 14px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+  transition:border-color .25s, box-shadow .25s;
+}
+.stat-cell:hover{border-color:var(--glow);box-shadow:0 0 14px var(--glow-dim)}
+.stat-cell .sk{font-family:var(--font-title);font-size:12px;letter-spacing:.22em;color:var(--text-dim)}
+.stat-cell .sv{font-family:var(--font-title);font-size:20px;font-weight:700;color:#fff;text-shadow:0 0 10px var(--glow-soft)}
+.stat-plus{
+  width:26px;height:26px;flex:none;border:1px solid var(--glow);background:rgba(77,201,255,.1);
+  color:var(--glow);font-size:17px;font-weight:700;cursor:pointer;display:grid;place-items:center;
+  transition:all .2s;text-shadow:0 0 8px var(--glow-soft);
+}
+.stat-plus:hover{background:var(--glow);color:#04121f;box-shadow:0 0 16px var(--glow-soft)}
+.stat-plus.hidden{display:none}
+.ap-banner{
+  margin-top:14px;text-align:center;font-family:var(--font-title);font-size:12px;letter-spacing:.3em;
+  color:var(--gold);text-shadow:0 0 12px rgba(255,215,106,.6);
+  animation:apBlink 1.4s ease-in-out infinite;
+}
+@keyframes apBlink{0%,100%{opacity:1}50%{opacity:.45}}
+
+/* ============ QUEST WINDOW ============ */
+.quest-warning{
+  text-align:center;font-size:12px;letter-spacing:.14em;color:var(--danger);
+  margin:2px 0 14px;opacity:.9;
+}
+.quest-warning b{color:#ff8a95}
+.scale-note{text-align:center;font-size:11px;letter-spacing:.2em;color:var(--text-dim);margin:-8px 0 14px}
+.quest-item{
+  border:1px solid var(--line);background:var(--panel-2);
+  padding:14px 16px;margin-bottom:12px;position:relative;
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  transition:border-color .3s, box-shadow .3s;
+}
+.quest-item.done{border-color:rgba(93,255,158,.5);box-shadow:0 0 16px rgba(93,255,158,.12)}
+.qi-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+.qi-name{font-family:var(--font-title);font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--text)}
+.qi-name .chk{color:var(--ok);text-shadow:0 0 10px rgba(93,255,158,.7);margin-right:6px}
+.qi-count{font-family:var(--font-title);font-size:15px;color:var(--glow);font-variant-numeric:tabular-nums;text-shadow:0 0 8px var(--glow-dim)}
+.qi-count .tgt{color:var(--text-dim);font-size:12px}
+.qi-controls{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.qbtn{
+  font-family:var(--font-title);font-size:11px;letter-spacing:.1em;
+  border:1px solid var(--line);background:rgba(77,201,255,.06);color:var(--text);
+  padding:7px 16px;cursor:pointer;transition:all .2s;
+  clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);
+}
+.qbtn:hover{border-color:var(--glow);color:var(--glow);box-shadow:0 0 12px var(--glow-dim)}
+.qbtn:active{transform:scale(.94)}
+.qbtn:disabled{opacity:.3;cursor:not-allowed}
+.qbtn.max{border-color:rgba(93,255,158,.4);color:var(--ok)}
+.qbtn.neg{opacity:.65}
+.quest-footer{margin-top:16px;text-align:center;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+.claim-btn{
+  font-family:var(--font-title);font-size:14px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;
+  padding:14px 42px;cursor:pointer;border:1px solid var(--glow);
+  background:linear-gradient(180deg, rgba(77,201,255,.22), rgba(77,201,255,.06));color:var(--glow);
+  text-shadow:0 0 12px var(--glow-soft);
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+  box-shadow:0 0 22px var(--glow-dim), inset 0 0 16px var(--glow-dim);
+  transition:all .25s;
+}
+.claim-btn:hover:not(:disabled){background:linear-gradient(180deg, rgba(77,201,255,.4), rgba(77,201,255,.12));box-shadow:0 0 34px var(--glow-soft)}
+.claim-btn:disabled{opacity:.28;cursor:not-allowed;filter:grayscale(.6)}
+.claim-btn.claimed{border-color:var(--ok);color:var(--ok);text-shadow:0 0 12px rgba(93,255,158,.6);box-shadow:0 0 22px rgba(93,255,158,.15)}
+.streak-row{display:flex;justify-content:center;gap:26px;margin-top:16px;flex-wrap:wrap}
+.streak-cell{text-align:center}
+.streak-cell .n{font-family:var(--font-title);font-size:22px;font-weight:900;color:#fff;text-shadow:0 0 12px var(--glow-soft)}
+.streak-cell .l{font-size:10px;letter-spacing:.3em;color:var(--text-dim);text-transform:uppercase;margin-top:2px}
+
+/* extra workout logger */
+.free-log{display:grid;grid-template-columns:1fr 90px auto;gap:8px;margin-top:6px}
+.free-log input,.free-log select{
+  background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--text);
+  font-family:var(--font-ui);font-size:14px;padding:9px 12px;outline:none;
+}
+.free-log input:focus,.free-log select:focus{border-color:var(--glow);box-shadow:0 0 10px var(--glow-dim)}
+
+/* ============ GATES ============ */
+.gate-card{
+  border:1px solid var(--line);background:var(--panel-2);
+  padding:14px 16px;margin-bottom:12px;position:relative;
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  transition:border-color .3s, box-shadow .3s;
+}
+.gate-card:hover{border-color:var(--glow);box-shadow:0 0 14px var(--glow-dim)}
+.gate-card.locked{opacity:.5;filter:grayscale(.5)}
+.gate-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gate-rank{
+  font-family:var(--font-title);font-weight:900;font-size:20px;width:44px;height:44px;flex:none;
+  border:2px solid currentColor;display:grid;place-items:center;
+  text-shadow:0 0 12px currentColor;box-shadow:0 0 14px -3px currentColor, inset 0 0 10px -5px currentColor;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+}
+.gate-name{font-family:var(--font-title);font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:#fff}
+.gate-meta{font-size:12px;color:var(--text-dim);letter-spacing:.08em;margin-top:2px}
+.gate-work{font-size:13px;color:var(--text-dim);margin-top:8px;line-height:1.6}
+.gate-work b{color:var(--text)}
+.gate-actions{margin-left:auto;flex:none}
+.gate-timer{
+  font-family:var(--font-title);font-size:clamp(38px,8vw,64px);font-weight:900;text-align:center;
+  color:#fff;text-shadow:0 0 24px var(--glow), 0 0 60px var(--glow-soft);
+  font-variant-numeric:tabular-nums;letter-spacing:.1em;margin:8px 0 4px;
+}
+.gate-timer.low{color:var(--danger);text-shadow:0 0 24px var(--danger);animation:apBlink .8s infinite}
+.round-btn{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;
+  border:1px solid var(--line);background:rgba(77,201,255,.04);color:var(--text);
+  font-family:var(--font-ui);font-size:14px;letter-spacing:.06em;
+  padding:11px 16px;margin-bottom:8px;cursor:pointer;transition:all .2s;text-align:left;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+}
+.round-btn:hover{border-color:var(--glow)}
+.round-btn.done{border-color:rgba(93,255,158,.5);color:var(--ok);background:rgba(93,255,158,.05)}
+.round-btn .rb-chk{font-family:var(--font-title);flex:none}
+
+/* ============ SHADOW ARMY ============ */
+.army-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:16px}
+.shadow-card{
+  border:1px solid var(--line);background:var(--panel-2);padding:18px 12px 14px;text-align:center;
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  transition:all .3s;position:relative;
+}
+.shadow-card.unlocked{border-color:var(--purple);box-shadow:0 0 18px var(--purple-dim), inset 0 0 14px var(--purple-dim)}
+.shadow-card.unlocked:hover{box-shadow:0 0 26px var(--purple-soft)}
+.shadow-card .sc-icon{font-size:36px;line-height:1;display:block;margin-bottom:10px;
+  filter:drop-shadow(0 0 10px var(--purple))}
+.shadow-card.locked .sc-icon{filter:grayscale(1) brightness(.35)}
+.shadow-card .sc-name{font-family:var(--font-title);font-size:13px;font-weight:700;letter-spacing:.2em;color:#e9dcff;
+  text-shadow:0 0 10px var(--purple-soft)}
+.shadow-card.locked .sc-name{color:var(--text-dim);text-shadow:none}
+.shadow-card .sc-title{font-size:11px;color:var(--text-dim);letter-spacing:.1em;margin-top:4px;text-transform:uppercase}
+.shadow-card .sc-req{font-family:var(--font-title);font-size:10px;letter-spacing:.2em;color:var(--text-dim);margin-top:8px}
+.army-bonus{
+  text-align:center;font-family:var(--font-title);font-size:12px;letter-spacing:.3em;
+  color:var(--purple);text-shadow:0 0 12px var(--purple-soft);margin-top:4px;
+}
+
+/* ============ STATS PAGE ============ */
+.tile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:20px}
+.tile{
+  border:1px solid var(--line);background:var(--panel-2);padding:14px 10px;text-align:center;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+}
+.tile .tn{font-family:var(--font-title);font-size:24px;font-weight:900;color:#fff;text-shadow:0 0 12px var(--glow-soft);font-variant-numeric:tabular-nums}
+.tile .tl{font-size:10px;letter-spacing:.26em;color:var(--text-dim);text-transform:uppercase;margin-top:4px}
+.chart-title{font-family:var(--font-title);font-size:11px;letter-spacing:.3em;color:var(--text-dim);margin:18px 0 10px}
+#xp-chart svg{width:100%;display:block;overflow:visible}
+.cval{fill:#cfe8ff;font-family:var(--font-ui);font-size:13px;font-weight:600}
+.cday{fill:#6f93bd;font-family:var(--font-title);font-size:9px;letter-spacing:.1em}
+.cday.t{fill:#4dc9ff}
+.cbar rect{transition:opacity .2s,filter .2s;cursor:default}
+.cbar:hover rect{opacity:1;filter:drop-shadow(0 0 8px #4dc9ff)}
+.dots-row{display:flex;gap:8px;justify-content:space-between}
+.dot-cell{flex:1;text-align:center;padding:8px 2px;border:1px solid var(--line);background:var(--panel-2)}
+.dot-cell .dd{font-family:var(--font-title);font-size:9px;letter-spacing:.15em;color:var(--text-dim);margin-bottom:6px}
+.dot-cell .dm{font-size:15px;line-height:1}
+.dm.ok{color:var(--ok);text-shadow:0 0 8px rgba(93,255,158,.6)}
+.dm.rest{color:var(--gold);text-shadow:0 0 8px rgba(255,215,106,.6)}
+.dm.miss{color:var(--danger);opacity:.7}
+.dm.pending{color:var(--glow);animation:apBlink 1.4s infinite}
+.dm.none{color:var(--text-dim);opacity:.4}
+
+/* ============ LOG PAGE ============ */
+.log-list{display:flex;flex-direction:column;gap:8px;max-height:520px;overflow-y:auto;padding-right:4px}
+.log-list::-webkit-scrollbar{width:5px}
+.log-list::-webkit-scrollbar-thumb{background:var(--line)}
+.log-entry{
+  display:flex;justify-content:space-between;gap:12px;align-items:center;
+  border:1px solid var(--line);background:var(--panel-2);padding:10px 14px;font-size:14px;
+}
+.log-entry .when{color:var(--text-dim);font-size:12px;flex:none}
+.log-entry .xp-tag{color:var(--purple);font-family:var(--font-title);font-size:12px;flex:none;text-shadow:0 0 8px rgba(157,107,255,.5)}
+.empty-note{color:var(--text-dim);text-align:center;padding:30px 0;letter-spacing:.2em;font-size:12px}
+
+/* ============ SETTINGS ============ */
+.set-row{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;margin-bottom:10px}
+.set-row label{font-size:14px;letter-spacing:.1em;color:var(--text)}
+.set-row input[type=number],.set-row input[type=text]{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--text);
+  font-family:var(--font-ui);font-size:14px;padding:8px 12px;outline:none;text-align:center}
+.set-row input:focus{border-color:var(--glow)}
+.set-row input[type=checkbox]{width:20px;height:20px;justify-self:end;accent-color:#4dc9ff;cursor:pointer}
+.danger-btn{border-color:var(--danger)!important;color:var(--danger)!important;text-shadow:0 0 8px rgba(255,93,108,.5)}
+.pwa-note{font-size:12px;color:var(--text-dim);line-height:1.7;margin-top:18px;border-top:1px solid rgba(77,201,255,.15);padding-top:14px;letter-spacing:.04em}
+.pwa-note b{color:var(--text)}
+
+/* ============ TOASTS / ALERTS ============ */
+#toast-zone{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none;width:min(480px,94vw)}
+.toast{
+  width:100%;background:var(--panel);border:1px solid var(--glow);
+  box-shadow:0 0 26px var(--glow-dim), inset 0 0 20px var(--glow-dim);
+  padding:14px 20px;display:flex;gap:14px;align-items:center;
+  clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px);
+}
+.toast .t-icon{width:26px;height:26px;flex:none;border:2px solid var(--glow);border-radius:50%;
+  display:grid;place-items:center;color:var(--glow);font-weight:700;font-family:var(--font-title);font-size:16px;
+  text-shadow:0 0 8px var(--glow);animation:iconPulse 1.6s infinite}
+.toast .t-msg{font-size:14px;letter-spacing:.06em}
+.toast .t-msg b{color:var(--glow)}
+.toast.gold{border-color:var(--gold);box-shadow:0 0 26px rgba(255,215,106,.18), inset 0 0 20px rgba(255,215,106,.08)}
+.toast.gold .t-icon{border-color:var(--gold);color:var(--gold);text-shadow:0 0 8px var(--gold)}
+.toast.red{border-color:var(--danger)}
+.toast.red .t-icon{border-color:var(--danger);color:var(--danger);text-shadow:0 0 8px var(--danger)}
+.toast.purple{border-color:var(--purple);box-shadow:0 0 26px var(--purple-dim), inset 0 0 20px var(--purple-dim)}
+.toast.purple .t-icon{border-color:var(--purple);color:var(--purple);text-shadow:0 0 8px var(--purple)}
+.toast.purple .t-msg b{color:var(--purple)}
+
+/* ============ LEVEL UP / ARISE OVERLAY ============ */
+#levelup-overlay{
+  position:fixed;inset:0;z-index:80;display:none;place-items:center;
+  background:radial-gradient(ellipse at center, rgba(20,50,110,.55), rgba(2,4,10,.92));
+}
+#levelup-overlay.show{display:grid}
+#levelup-overlay.shadow{background:radial-gradient(ellipse at center, rgba(60,25,110,.55), rgba(4,2,10,.94))}
+.lu-inner{position:relative;text-align:center}
+.lu-ring{position:absolute;left:50%;top:50%;border:2px solid var(--glow);border-radius:50%;
+  transform:translate(-50%,-50%);opacity:0;pointer-events:none}
+#levelup-overlay.shadow .lu-ring{border-color:var(--purple)}
+@keyframes ringBoom{0%{width:10px;height:10px;opacity:1;border-width:4px}100%{width:640px;height:640px;opacity:0;border-width:1px}}
+.lu-text{
+  font-family:var(--font-title);font-weight:900;font-size:clamp(42px,9vw,92px);letter-spacing:.24em;
+  color:#fff;text-shadow:0 0 20px var(--glow), 0 0 60px var(--glow), 0 0 120px rgba(77,201,255,.6);
+  animation:luText 1s cubic-bezier(.15,1.4,.4,1) both;
+}
+#levelup-overlay.shadow .lu-text{text-shadow:0 0 20px var(--purple), 0 0 60px var(--purple), 0 0 120px rgba(157,107,255,.6)}
+@keyframes luText{0%{opacity:0;transform:scale(.3);filter:blur(14px) brightness(4)}60%{opacity:1;transform:scale(1.08);filter:blur(0) brightness(2)}100%{transform:scale(1);filter:brightness(1)}}
+.lu-sub{font-family:var(--font-title);font-size:clamp(16px,3vw,26px);letter-spacing:.5em;color:var(--glow);
+  margin-top:14px;text-shadow:0 0 16px var(--glow-soft);animation:luText 1s .25s both}
+#levelup-overlay.shadow .lu-sub{color:var(--purple);text-shadow:0 0 16px var(--purple-soft)}
+.lu-hint{margin-top:36px;font-size:12px;letter-spacing:.3em;color:var(--text-dim);animation:apBlink 1.5s infinite}
+
+/* ============ AWAKENING / INTRO ============ */
+#intro{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:18px}
+#intro .sys-window{width:min(560px,94vw)}
+.intro-msg{font-size:16px;line-height:1.75;letter-spacing:.05em;text-align:center;padding:6px 4px 2px}
+.intro-msg b{color:var(--glow);text-shadow:0 0 10px var(--glow-dim)}
+.intro-actions{display:flex;gap:14px;justify-content:center;margin-top:22px;flex-wrap:wrap}
+#player-name{
+  width:100%;margin-top:18px;background:rgba(255,255,255,.04);border:1px solid var(--line);
+  color:#fff;font-family:var(--font-title);font-size:16px;letter-spacing:.2em;text-align:center;
+  padding:12px;outline:none;
+}
+#player-name:focus{border-color:var(--glow);box-shadow:0 0 16px var(--glow-dim)}
+
+/* screen flash on big events */
+#flash{position:fixed;inset:0;z-index:90;background:#bfe9ff;opacity:0;pointer-events:none}
+@keyframes flashAnim{0%{opacity:.85}100%{opacity:0}}
+
+/* particles on overlay */
+.lu-particle{position:fixed;width:4px;height:4px;background:var(--glow);border-radius:50%;
+  box-shadow:0 0 8px var(--glow);pointer-events:none;z-index:85}
+
+@media(max-width:560px){
+  .brand{letter-spacing:.3em;font-size:16px}
+  .sys-body{padding:14px 14px 18px}
+  .free-log{grid-template-columns:1fr 70px auto}
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div class="grid-floor"></div>
+<div class="vignette"></div>
+<div id="flash"></div>
+<div id="toast-zone"></div>
+
+<!-- ================= AWAKENING ================= -->
+<div id="intro">
+  <div class="sys-window win-in">
+    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+    <div class="sys-head"><div class="icon">!</div><div class="title">Notification</div></div>
+    <div class="sys-body">
+      <p class="intro-msg" id="intro-text">
+        You have acquired the qualifications<br>to be a <b>Player</b>.<br><br>Will you accept?
+      </p>
+      <div id="name-step" style="display:none">
+        <input id="player-name" maxlength="16" placeholder="ENTER HUNTER NAME" autocomplete="off">
+      </div>
+      <div class="intro-actions">
+        <button class="claim-btn" id="intro-accept" style="padding:12px 34px;font-size:12px">Accept</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= LEVEL UP / ARISE ================= -->
+<div id="levelup-overlay">
+  <div class="lu-inner">
+    <div class="lu-text" id="lu-main">LEVEL UP</div>
+    <div class="lu-sub" id="lu-sub">LEVEL 2</div>
+    <div class="lu-hint">TAP TO CONTINUE</div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app">
+  <div class="topbar">
+    <div class="brand">ARISE<small>HUNTER TRAINING SYSTEM</small></div>
+    <div class="tabs">
+      <button class="tab-btn active" data-page="status">Status</button>
+      <button class="tab-btn" data-page="quests">Daily Quest</button>
+      <button class="tab-btn" data-page="gates">Gates</button>
+      <button class="tab-btn" data-page="army">Army</button>
+      <button class="tab-btn" data-page="stats">Stats</button>
+      <button class="tab-btn" data-page="log">Log</button>
+      <button class="tab-btn" data-page="settings">System</button>
+    </div>
+  </div>
+
+  <!-- STATUS -->
+  <div class="page active" id="page-status">
+    <div class="grid two">
+      <div class="sys-window win-in">
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <div class="sys-head"><div class="icon">i</div><div class="title">Status</div></div>
+        <div class="sys-body">
+          <div class="status-top">
+            <div class="lvl-ring">
+              <svg viewBox="0 0 110 110" width="110" height="110">
+                <circle cx="55" cy="55" r="48" fill="none" stroke="rgba(77,201,255,.12)" stroke-width="4"/>
+                <circle id="xp-ring" cx="55" cy="55" r="48" fill="none" stroke="#4dc9ff" stroke-width="4"
+                  stroke-linecap="round" stroke-dasharray="301.6" stroke-dashoffset="301.6"
+                  style="filter:drop-shadow(0 0 6px #4dc9ff);transition:stroke-dashoffset .7s cubic-bezier(.2,.8,.3,1)"/>
+              </svg>
+              <div class="num" id="s-level">1</div>
+              <div class="lbl">LEVEL</div>
+            </div>
+            <div class="id-block">
+              <div class="hunter-name" id="s-name">HUNTER</div>
+              <div class="hunter-sub">
+                <span class="rank-badge" id="s-rank">E-RANK</span>
+                <span class="job-title" id="s-job">None</span>
+              </div>
+            </div>
+          </div>
+          <div class="bars">
+            <div class="bar-row"><span class="k">HP</span><div class="bar"><div class="fill hp" id="b-hp" style="width:100%"></div></div><span class="v" id="v-hp"></span></div>
+            <div class="bar-row"><span class="k">MP</span><div class="bar"><div class="fill mp" id="b-mp" style="width:100%"></div></div><span class="v" id="v-mp"></span></div>
+            <div class="bar-row"><span class="k">XP</span><div class="bar"><div class="fill xp" id="b-xp" style="width:0%"></div></div><span class="v" id="v-xp"></span></div>
+          </div>
+          <div class="ap-banner" id="ap-banner" style="display:none"></div>
+          <div class="stats-grid" id="stats-grid"></div>
+        </div>
+      </div>
+
+      <div class="sys-window win-in" style="animation-delay:.12s">
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <div class="sys-head"><div class="icon">!</div><div class="title">Daily Quest — Preview</div></div>
+        <div class="sys-body">
+          <div id="quest-preview"></div>
+          <div class="quest-footer">
+            <button class="qbtn" style="padding:10px 26px" onclick="switchPage('quests')">OPEN QUEST WINDOW</button>
+          </div>
+          <div class="streak-row">
+            <div class="streak-cell"><div class="n" id="st-streak">0</div><div class="l">Streak</div></div>
+            <div class="streak-cell"><div class="n" id="st-total">0</div><div class="l">Quests Done</div></div>
+            <div class="streak-cell"><div class="n" id="st-gates">0</div><div class="l">Gates</div></div>
+            <div class="streak-cell"><div class="n" id="st-xp">0</div><div class="l">Total XP</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUESTS -->
+  <div class="page" id="page-quests">
+    <div class="sys-window win-in" style="max-width:640px;margin:0 auto">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div class="sys-head"><div class="icon">!</div><div class="title">Daily Quest</div></div>
+      <div class="sys-body">
+        <p class="quest-warning">⚠ Failure to complete the daily quest will result in an appropriate <b>penalty</b>.</p>
+        <p class="scale-note" id="scale-note" style="display:none"></p>
+        <div id="quest-list"></div>
+        <div class="quest-footer">
+          <button class="claim-btn" id="claim-btn" disabled>Claim Reward</button>
+          <button class="qbtn" id="rest-btn" style="padding:12px 22px" title="One per week. Completes the day with no XP; streak preserved.">USE REST DAY</button>
+        </div>
+        <div style="margin-top:26px;border-top:1px solid rgba(77,201,255,.15);padding-top:16px">
+          <div style="font-family:var(--font-title);font-size:11px;letter-spacing:.3em;color:var(--text-dim);margin-bottom:10px">EXTRA TRAINING (BONUS XP)</div>
+          <div class="free-log">
+            <input id="fl-name" placeholder="Exercise (e.g. Dips)" maxlength="30">
+            <input id="fl-reps" type="number" min="1" placeholder="Reps">
+            <button class="qbtn" id="fl-add" style="padding:9px 18px">LOG +</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GATES -->
+  <div class="page" id="page-gates">
+    <div class="sys-window win-in" style="max-width:700px;margin:0 auto">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div class="sys-head"><div class="icon">◆</div><div class="title">Dungeon Gates</div></div>
+      <div class="sys-body">
+        <div id="gate-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARMY -->
+  <div class="page" id="page-army">
+    <div class="sys-window win-in" style="max-width:760px;margin:0 auto">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div class="sys-head"><div class="icon">♞</div><div class="title">Shadow Army</div></div>
+      <div class="sys-body">
+        <div class="army-bonus" id="army-bonus"></div>
+        <div class="army-grid" id="army-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="page" id="page-stats">
+    <div class="sys-window win-in" style="max-width:720px;margin:0 auto">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div class="sys-head"><div class="icon">▲</div><div class="title">Weekly Report</div></div>
+      <div class="sys-body">
+        <div class="tile-grid" id="stat-tiles"></div>
+        <div class="chart-title">XP EARNED — LAST 7 DAYS</div>
+        <div id="xp-chart"></div>
+        <div class="chart-title">DAILY QUEST COMPLETION</div>
+        <div class="dots-row" id="dots-row"></div>
+        <div class="chart-title">TRAINING VOLUME — LAST 7 DAYS</div>
+        <div id="week-volume"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="page" id="page-log">
+    <div class="sys-window win-in" style="max-width:640px;margin:0 auto">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div class="sys-head"><div class="icon">≡</div><div class="title">Activity Log</div></div>
+      <div class="sys-body">
+        <div class="log-list" id="log-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="page" id="page-settings">
+    <div class="sys-window win-in" style="max-width:560px;margin:0 auto">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div class="sys-head"><div class="icon">⚙</div><div class="title">System Config</div></div>
+      <div class="sys-body">
+        <div style="font-family:var(--font-title);font-size:11px;letter-spacing:.3em;color:var(--text-dim);margin-bottom:12px">DAILY QUEST BASE TARGETS</div>
+        <div id="target-rows"></div>
+        <div class="set-row">
+          <label>Scale targets with level (+4% per level)</label>
+          <input type="checkbox" id="set-scaling">
+        </div>
+        <div class="set-row">
+          <label>Hunter name</label>
+          <input type="text" id="set-name" maxlength="16">
+        </div>
+        <div class="quest-footer" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+          <button class="qbtn" style="padding:11px 26px" id="save-settings">SAVE</button>
+          <button class="qbtn danger-btn" style="padding:11px 26px" id="reset-all">RESET PLAYER DATA</button>
+        </div>
+        <p class="pwa-note">
+          <b>Install as an app:</b> this System works offline once hosted over HTTPS (e.g. GitHub Pages)
+          or a local server. Open it there in Chrome/Edge and choose <b>Install app</b> from the browser
+          menu — it gets its own icon and full-screen window. Opening the file directly still works,
+          but browsers only allow installation from a real address.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ==================== DATA ==================== */
+const RANKS = [
+  {min:1,  name:'E-RANK', color:'#9aa7b5', job:'The Weakest Hunter'},
+  {min:5,  name:'D-RANK', color:'#5dff9e', job:'Awakened Hunter'},
+  {min:10, name:'C-RANK', color:'#4dc9ff', job:'Rising Hunter'},
+  {min:18, name:'B-RANK', color:'#3f7bff', job:'Elite Hunter'},
+  {min:28, name:'A-RANK', color:'#9d6bff', job:'National-Level Candidate'},
+  {min:40, name:'S-RANK', color:'#ffd76a', job:'S-Rank Hunter'},
+  {min:60, name:'MONARCH', color:'#ff5d6c', job:'Shadow Monarch'},
+];
+const DEFAULT_QUESTS = [
+  {id:'push',  name:'Push-ups', target:30, unit:'reps', step:5},
+  {id:'sit',   name:'Sit-ups',  target:40, unit:'reps', step:5},
+  {id:'squat', name:'Squats',   target:40, unit:'reps', step:5},
+  {id:'pull',  name:'Pull-ups', target:10, unit:'reps', step:2},
+  {id:'run',   name:'Running',  target:3,  unit:'km',   step:1},
+];
+const OLD_DEFAULT_TARGETS = {push:100, sit:100, squat:100, run:10};
+const STAT_KEYS = ['STR','AGI','VIT','INT','PER'];
+const SAVE_KEY = 'arise-save-v1';
+
+const SHADOWS = [
+  {id:'igris',   name:'IGRIS',   title:'Blood-Red Commander', lvl:5,  icon:'🗡️'},
+  {id:'tank',    name:'TANK',    title:'Shadow Bear',         lvl:8,  icon:'🐻'},
+  {id:'iron',    name:'IRON',    title:'Vanguard Shield',     lvl:12, icon:'🛡️'},
+  {id:'tusk',    name:'TUSK',    title:'High Orc Shaman',     lvl:16, icon:'🔥'},
+  {id:'kaisel',  name:'KAISEL',  title:'Shadow Wyvern',       lvl:22, icon:'🐉'},
+  {id:'greed',   name:'GREED',   title:'The Reaper',          lvl:28, icon:'💀'},
+  {id:'jima',    name:'JIMA',    title:'Naga Lord',           lvl:34, icon:'🌊'},
+  {id:'beru',    name:'BERU',    title:'Ant King',            lvl:40, icon:'🐜'},
+  {id:'bellion', name:'BELLION', title:'Grand Marshal',       lvl:60, icon:'👑'},
+];
+
+const GATES = [
+  {id:'e', rank:'E', color:'#9aa7b5', name:'Weakest Dungeon',  lvl:1,  mins:10, xp:150,
+    rounds:3, work:'10 Push-ups · 15 Squats · 10 Sit-ups'},
+  {id:'d', rank:'D', color:'#5dff9e', name:'Goblin Cave',      lvl:5,  mins:15, xp:260,
+    rounds:3, work:'15 Push-ups · 20 Squats · 15 Sit-ups · 5 Pull-ups'},
+  {id:'c', rank:'C', color:'#4dc9ff', name:"Ice Slayers' Den", lvl:10, mins:20, xp:420,
+    rounds:4, work:'20 Push-ups · 25 Squats · 20 Sit-ups · 8 Pull-ups'},
+  {id:'b', rank:'B', color:'#3f7bff', name:'Red Gate',         lvl:18, mins:25, xp:650,
+    rounds:5, work:'20 Push-ups · 30 Squats · 25 Sit-ups · 10 Pull-ups · 1 km Run'},
+  {id:'a', rank:'A', color:'#9d6bff', name:'Demon Castle',     lvl:28, mins:30, xp:900,
+    rounds:5, work:'25 Push-ups · 35 Squats · 30 Sit-ups · 12 Pull-ups · 1.5 km Run'},
+  {id:'s', rank:'S', color:'#ffd76a', name:'Jeju Island Raid', lvl:40, mins:40, xp:1400,
+    rounds:6, work:'30 Push-ups · 40 Squats · 35 Sit-ups · 15 Pull-ups · 2 km Run'},
+];
+
+const freshState = () => ({
+  name:'HUNTER', level:1, xp:0, totalXp:0, ap:0,
+  stats:{STR:10,AGI:10,VIT:10,INT:10,PER:10},
+  targets:Object.fromEntries(DEFAULT_QUESTS.map(q=>[q.id,q.target])),
+  progress:Object.fromEntries(DEFAULT_QUESTS.map(q=>[q.id,0])),
+  questDate:todayStr(), claimed:false,
+  streak:0, questsDone:0, lastClaimDate:null,
+  log:[], created:Date.now(),
+  scaling:true, restWeek:null,
+  history:{},               // 'YYYY-MM-DD' -> {xp, reps:{id:n}, claimed, rest}
+  shadows:[],               // unlocked shadow ids
+  gateRun:null,             // {id, endsAt, done:[bool]}
+  gateDate:null, gatesCleared:0,
+});
+let S = null;
+
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function weekKey(){ const d=new Date(); const off=(d.getDay()+6)%7; const m=new Date(d); m.setDate(d.getDate()-off); return m.getFullYear()+'-'+(m.getMonth()+1)+'-'+m.getDate(); }
+function xpNeeded(lv){ return Math.round(100 * Math.pow(lv, 1.35)); }
+function rankFor(lv){ let r=RANKS[0]; for(const x of RANKS){ if(lv>=x.min) r=x; } return r; }
+function save(){ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }
+function load(){ try{ const raw=localStorage.getItem(SAVE_KEY); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
+function todayHist(){ const t=todayStr(); if(!S.history[t]) S.history[t]={xp:0,reps:{},claimed:false,rest:false}; return S.history[t]; }
+function boost(n){ return Math.round(n * (1 + (S.shadows?S.shadows.length:0)*0.02)); }
+
+/* difficulty scaling: targets grow +4%/level (capped at 3x base) */
+function scaledTarget(base, unit){
+  if(!S.scaling) return base;
+  const mult = Math.min(3, 1 + (S.level-1)*0.04);
+  return Math.max(1, Math.round(base*mult));
+}
+
+/* ==================== AUDIO (WebAudio blips) ==================== */
+let AC=null;
+function beep(freq=880, dur=.09, type='sine', gain=.06, when=0){
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(), g=AC.createGain();
+    o.type=type; o.frequency.value=freq;
+    g.gain.setValueAtTime(gain, AC.currentTime+when);
+    g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime+when+dur);
+    o.connect(g).connect(AC.destination);
+    o.start(AC.currentTime+when); o.stop(AC.currentTime+when+dur+.05);
+  }catch(e){}
+}
+const sfx = {
+  tick:   ()=>beep(920,.05,'square',.03),
+  open:   ()=>{beep(520,.08,'sine',.05);beep(1040,.1,'sine',.04,.06);},
+  done:   ()=>{beep(660,.1,'sine',.06);beep(880,.12,'sine',.06,.09);beep(1320,.16,'sine',.05,.18);},
+  levelup:()=>{[523,659,784,1046,1318].forEach((f,i)=>beep(f,.22,'sine',.07,i*.09));},
+  warn:   ()=>{beep(220,.18,'sawtooth',.05);beep(180,.22,'sawtooth',.05,.14);},
+  arise:  ()=>{beep(150,.5,'sawtooth',.055);beep(300,.4,'sine',.06,.2);beep(600,.5,'sine',.07,.4);beep(1200,.6,'sine',.05,.55);},
+};
+
+/* ==================== FX HELPERS ==================== */
+function flash(){ const f=document.getElementById('flash'); f.style.animation='none'; void f.offsetWidth; f.style.animation='flashAnim .5s ease-out'; }
+function toast(msg, kind=''){
+  const z=document.getElementById('toast-zone');
+  const t=document.createElement('div');
+  t.className='toast win-in'+(kind?' '+kind:'');
+  t.innerHTML='<div class="t-icon">!</div><div class="t-msg">'+msg+'</div>';
+  z.appendChild(t);
+  sfx.open();
+  setTimeout(()=>{ t.classList.remove('win-in'); t.classList.add('win-out'); setTimeout(()=>t.remove(),420); }, 3400);
+}
+function burstParticles(n=46){
+  const cx=innerWidth/2, cy=innerHeight/2;
+  for(let i=0;i<n;i++){
+    const p=document.createElement('div'); p.className='lu-particle';
+    const a=Math.random()*Math.PI*2, sp=(Math.random()*.7+.35)*Math.min(innerWidth,640);
+    const s=Math.random()*3+2; p.style.width=p.style.height=s+'px';
+    p.style.left=cx+'px'; p.style.top=cy+'px';
+    document.body.appendChild(p);
+    const dur=700+Math.random()*700;
+    p.animate([
+      {transform:'translate(0,0) scale(1)',opacity:1},
+      {transform:`translate(${Math.cos(a)*sp}px,${Math.sin(a)*sp}px) scale(0)`,opacity:0}
+    ],{duration:dur,easing:'cubic-bezier(.1,.8,.3,1)'}).onfinish=()=>p.remove();
+  }
+}
+function ringBoom(overlay){
+  for(let i=0;i<3;i++){
+    const r=document.createElement('div'); r.className='lu-ring';
+    overlay.querySelector('.lu-inner').appendChild(r);
+    r.style.animation=`ringBoom ${.9+i*.25}s ${i*.14}s cubic-bezier(.1,.7,.3,1) both`;
+    setTimeout(()=>r.remove(),2200);
+  }
+}
+
+/* ==================== LEVEL / XP / SHADOWS ==================== */
+let luQueue=[], shadowQueue=[];
+function checkShadows(){
+  SHADOWS.forEach(sh=>{
+    if(S.level>=sh.lvl && !S.shadows.includes(sh.id)){
+      S.shadows.push(sh.id);
+      shadowQueue.push(sh);
+    }
+  });
+}
+function gainXp(amount, label){
+  S.xp += amount; S.totalXp += amount;
+  todayHist().xp += amount;
+  let leveled=false;
+  while(S.xp >= xpNeeded(S.level)){
+    S.xp -= xpNeeded(S.level);
+    S.level++; S.ap += 3; leveled=true;
+    luQueue.push(S.level);
+  }
+  checkShadows();
+  save(); renderAll();
+  if(label) toast(`You have gained <b>+${amount} XP</b> — ${label}`);
+  if(leveled) setTimeout(showNextLevelUp, label?650:100);
+  else if(shadowQueue.length) setTimeout(showNextShadow, label?650:100);
+}
+function showNextLevelUp(){
+  if(!luQueue.length){ showNextShadow(); return; }
+  const lv=luQueue.shift();
+  const ov=document.getElementById('levelup-overlay');
+  ov.classList.remove('shadow');
+  const oldRank = rankFor(lv-1), newRank = rankFor(lv);
+  document.getElementById('lu-main').textContent = (newRank!==oldRank)?'RANK UP':'LEVEL UP';
+  document.getElementById('lu-sub').textContent = (newRank!==oldRank)?newRank.name+' HUNTER':'LEVEL '+lv;
+  ov.classList.add('show');
+  ov.querySelectorAll('.lu-text,.lu-sub').forEach(el=>{el.style.animation='none';void el.offsetWidth;el.style.animation='';});
+  flash(); ringBoom(ov); burstParticles(); sfx.levelup();
+  ov.onclick=()=>{ ov.classList.remove('show'); if(luQueue.length||shadowQueue.length) setTimeout(showNextLevelUp,150); };
+}
+function showNextShadow(){
+  if(!shadowQueue.length) return;
+  const sh=shadowQueue.shift();
+  const ov=document.getElementById('levelup-overlay');
+  ov.classList.add('shadow');
+  document.getElementById('lu-main').textContent='ARISE';
+  document.getElementById('lu-sub').textContent=sh.icon+' '+sh.name+' — '+sh.title;
+  ov.classList.add('show');
+  ov.querySelectorAll('.lu-text,.lu-sub').forEach(el=>{el.style.animation='none';void el.offsetWidth;el.style.animation='';});
+  flash(); ringBoom(ov); burstParticles(); sfx.arise();
+  ov.onclick=()=>{
+    ov.classList.remove('show','shadow');
+    toast(`<b>${sh.name}</b> has joined your Shadow Army. XP bonus is now <b>+${S.shadows.length*2}%</b>.`,'purple');
+    if(shadowQueue.length) setTimeout(showNextShadow,150);
+  };
+}
+
+/* ==================== DAY ROLLOVER + PENALTY ==================== */
+function checkDayRollover(){
+  const today=todayStr();
+  if(S.questDate===today) return;
+  const wasComplete = S.claimed;
+  if(!wasComplete){
+    // penalty: streak broken + XP loss
+    const loss=Math.min(S.xp, Math.round(xpNeeded(S.level)*.15));
+    S.xp=Math.max(0,S.xp-loss); S.streak=0;
+    setTimeout(()=>{ toast(`<b>PENALTY:</b> Daily quest failed. <b>-${loss} XP</b>, streak reset.`, 'red'); sfx.warn(); }, 900);
+    S.log.unshift({t:Date.now(),msg:'Daily quest FAILED — penalty applied',xp:-loss});
+  }
+  S.questDate=today; S.claimed=false;
+  for(const k in S.progress) S.progress[k]=0;
+  // prune history to the last 60 days
+  const keys=Object.keys(S.history).sort();
+  while(keys.length>60){ delete S.history[keys.shift()]; }
+  save();
+}
+
+/* ==================== RENDER ==================== */
+const $=id=>document.getElementById(id);
+function questDefs(){
+  return DEFAULT_QUESTS.map(q=>({...q, base:S.targets[q.id] ?? q.target,
+    target:scaledTarget(S.targets[q.id] ?? q.target, q.unit)}));
+}
+
+function renderAll(){
+  const r=rankFor(S.level);
+  $('s-level').textContent=S.level;
+  $('s-name').textContent=S.name;
+  $('s-rank').textContent=r.name; $('s-rank').style.color=r.color;
+  $('s-job').textContent=r.job;
+  const need=xpNeeded(S.level), pct=Math.min(100,S.xp/need*100);
+  $('b-xp').style.width=pct+'%'; $('v-xp').textContent=S.xp+' / '+need;
+  $('xp-ring').style.strokeDashoffset=301.6*(1-pct/100);
+  const hp=100+S.stats.VIT*10, mp=10+S.stats.INT*5;
+  $('v-hp').textContent=hp+' / '+hp; $('v-mp').textContent=mp+' / '+mp;
+
+  // stats
+  const sg=$('stats-grid'); sg.innerHTML='';
+  STAT_KEYS.forEach(k=>{
+    const c=document.createElement('div'); c.className='stat-cell';
+    c.innerHTML=`<span class="sk">${k}</span><span style="display:flex;align-items:center;gap:10px"><span class="sv">${S.stats[k]}</span><button class="stat-plus ${S.ap>0?'':'hidden'}" data-stat="${k}">+</button></span>`;
+    sg.appendChild(c);
+  });
+  sg.querySelectorAll('.stat-plus').forEach(b=>b.onclick=()=>{ if(S.ap<=0)return; S.stats[b.dataset.stat]++; S.ap--; sfx.tick(); save(); renderAll(); });
+  const apb=$('ap-banner');
+  if(S.ap>0){ apb.style.display='block'; apb.textContent='◆ '+S.ap+' ABILITY POINT'+(S.ap>1?'S':'')+' AVAILABLE ◆'; }
+  else apb.style.display='none';
+
+  // streak block
+  $('st-streak').textContent=S.streak;
+  $('st-total').textContent=S.questsDone;
+  $('st-gates').textContent=S.gatesCleared;
+  $('st-xp').textContent=S.totalXp;
+
+  renderQuests(); renderPreview(); renderGates(); renderArmy(); renderStats(); renderLog(); renderSettings();
+}
+
+function renderQuests(){
+  const note=$('scale-note');
+  if(S.scaling && S.level>1){
+    const pctUp=Math.round((Math.min(3,1+(S.level-1)*0.04)-1)*100);
+    note.style.display='block';
+    note.textContent='TARGETS SCALED +'+pctUp+'% FOR LEVEL '+S.level;
+  } else note.style.display='none';
+
+  const list=$('quest-list'); list.innerHTML='';
+  let allDone=true;
+  questDefs().forEach(q=>{
+    const cur=S.progress[q.id]||0, done=cur>=q.target;
+    if(!done) allDone=false;
+    const big=q.step*(q.unit==='km'?2:3);
+    const el=document.createElement('div');
+    el.className='quest-item'+(done?' done':'');
+    el.innerHTML=`
+      <div class="qi-top">
+        <span class="qi-name">${done?'<span class="chk">✔</span>':''}${q.name}</span>
+        <span class="qi-count">${cur}<span class="tgt"> / ${q.target} ${q.unit}</span></span>
+      </div>
+      <div class="bar"><div class="fill q" style="width:${Math.min(100,cur/q.target*100)}%"></div></div>
+      <div class="qi-controls">
+        <button class="qbtn" data-q="${q.id}" data-d="${q.step}">+${q.step}</button>
+        <button class="qbtn" data-q="${q.id}" data-d="${big}">+${big}</button>
+        <button class="qbtn max" data-q="${q.id}" data-d="max">COMPLETE</button>
+        <button class="qbtn neg" data-q="${q.id}" data-d="${-q.step}">−${q.step}</button>
+      </div>`;
+    list.appendChild(el);
+  });
+  list.querySelectorAll('.qbtn').forEach(b=>b.onclick=()=>{
+    const q=questDefs().find(x=>x.id===b.dataset.q);
+    const before=S.progress[q.id]||0;
+    let next = b.dataset.d==='max' ? q.target : before+Number(b.dataset.d);
+    next=Math.max(0,Math.min(q.target,next));
+    S.progress[q.id]=next;
+    if(next>before){ const h=todayHist(); h.reps[q.id]=(h.reps[q.id]||0)+(next-before); }
+    if(before<q.target && next>=q.target){ sfx.done(); toast(`<b>${q.name}</b> goal complete.`); }
+    else sfx.tick();
+    save(); renderQuests(); renderPreview(); renderStats();
+  });
+  const cb=$('claim-btn');
+  if(S.claimed){
+    cb.disabled=true; cb.classList.add('claimed');
+    cb.textContent=todayHist().rest?'Rest Day ✔':'Reward Claimed ✔';
+  }
+  else{ cb.classList.remove('claimed'); cb.textContent='Claim Reward'; cb.disabled=!allDone; }
+  const rb=$('rest-btn');
+  rb.disabled = S.claimed || S.restWeek===weekKey();
+  rb.textContent = (S.restWeek===weekKey() && !todayHist().rest) ? 'REST DAY USED' : 'USE REST DAY';
+}
+
+function renderPreview(){
+  const box=$('quest-preview'); box.innerHTML='';
+  questDefs().forEach(q=>{
+    const cur=S.progress[q.id]||0, done=cur>=q.target;
+    const row=document.createElement('div'); row.className='bar-row'; row.style.marginBottom='10px';
+    row.innerHTML=`<span class="k" style="width:auto;min-width:70px">${q.name.toUpperCase()}</span>
+      <div class="bar"><div class="fill q" style="width:${Math.min(100,cur/q.target*100)}%"></div></div>
+      <span class="v">${cur}/${q.target}</span>`;
+    row.style.gridTemplateColumns='86px 1fr 70px';
+    box.appendChild(row);
+  });
+}
+
+/* ==================== GATES ==================== */
+let gateInt=null;
+function fmtTime(ms){ const s=Math.max(0,Math.ceil(ms/1000)); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+
+function renderGates(){
+  const box=$('gate-box'); if(!box) return;
+  box.innerHTML='';
+  if(S.gateRun){ renderActiveGate(box); return; }
+  const clearedToday = S.gateDate===todayStr();
+  const head=document.createElement('p'); head.className='quest-warning';
+  head.innerHTML = clearedToday
+    ? 'Gate cleared today. The next gate opens <b>tomorrow</b>.'
+    : 'Enter a gate, finish every round <b>before the timer runs out</b>. One clear per day.';
+  box.appendChild(head);
+  GATES.forEach(g=>{
+    const locked=S.level<g.lvl;
+    const card=document.createElement('div');
+    card.className='gate-card'+(locked?' locked':'');
+    card.innerHTML=`
+      <div class="gate-top">
+        <div class="gate-rank" style="color:${g.color}">${g.rank}</div>
+        <div>
+          <div class="gate-name">${g.name}</div>
+          <div class="gate-meta">${g.mins} MIN · ${g.rounds} ROUNDS · REWARD ${g.xp} XP${locked?' · REQUIRES LV '+g.lvl:''}</div>
+        </div>
+        <div class="gate-actions">
+          <button class="qbtn" data-gate="${g.id}" ${locked||clearedToday?'disabled':''}>ENTER</button>
+        </div>
+      </div>
+      <div class="gate-work">EACH ROUND: <b>${g.work}</b></div>`;
+    box.appendChild(card);
+  });
+  box.querySelectorAll('[data-gate]').forEach(b=>b.onclick=()=>enterGate(b.dataset.gate));
+}
+
+function enterGate(id){
+  const g=GATES.find(x=>x.id===id);
+  if(!g || S.level<g.lvl || S.gateDate===todayStr() || S.gateRun) return;
+  S.gateRun={id:g.id, endsAt:Date.now()+g.mins*60000, done:Array(g.rounds).fill(false)};
+  save();
+  flash(); sfx.warn();
+  toast(`<b>GATE OPEN:</b> ${g.name}. Clear ${g.rounds} rounds in ${g.mins} minutes!`,'red');
+  renderGates(); startGateTicker();
+}
+
+function renderActiveGate(box){
+  const g=GATES.find(x=>x.id===S.gateRun.id);
+  const wrap=document.createElement('div');
+  wrap.innerHTML=`
+    <div class="gate-top" style="justify-content:center;margin-bottom:4px">
+      <div class="gate-rank" style="color:${g.color}">${g.rank}</div>
+      <div class="gate-name" style="font-size:16px">${g.name}</div>
+    </div>
+    <div class="gate-timer" id="gate-timer">${fmtTime(S.gateRun.endsAt-Date.now())}</div>
+    <div class="gate-work" style="text-align:center;margin-bottom:14px">EACH ROUND: <b>${g.work}</b></div>
+    <div id="gate-rounds"></div>
+    <div class="quest-footer">
+      <button class="claim-btn" id="gate-clear" disabled>Clear Gate</button>
+      <button class="qbtn danger-btn" id="gate-abandon" style="padding:12px 22px">ABANDON</button>
+    </div>`;
+  box.appendChild(wrap);
+  const rl=wrap.querySelector('#gate-rounds');
+  S.gateRun.done.forEach((d,i)=>{
+    const b=document.createElement('button');
+    b.className='round-btn'+(d?' done':'');
+    b.innerHTML=`<span>ROUND ${i+1} — ${g.work}</span><span class="rb-chk">${d?'✔ DONE':'MARK DONE'}</span>`;
+    b.onclick=()=>{
+      S.gateRun.done[i]=!S.gateRun.done[i];
+      sfx.tick(); save(); renderGates(); startGateTicker();
+    };
+    rl.appendChild(b);
+  });
+  const allDone=S.gateRun.done.every(Boolean);
+  const clearBtn=wrap.querySelector('#gate-clear');
+  clearBtn.disabled=!allDone;
+  clearBtn.onclick=()=>{ if(S.gateRun.done.every(Boolean)) clearGate(); };
+  wrap.querySelector('#gate-abandon').onclick=()=>{
+    if(!confirm('Abandon the gate? No reward will be given.')) return;
+    clearInterval(gateInt);
+    S.log.unshift({t:Date.now(),msg:'Gate abandoned — '+g.name,xp:0});
+    S.gateRun=null; save(); sfx.warn(); toast('Gate <b>abandoned</b>.','red'); renderAll();
+  };
+}
+
+function startGateTicker(){
+  clearInterval(gateInt);
+  if(!S.gateRun) return;
+  gateInt=setInterval(()=>{
+    if(!S.gateRun){ clearInterval(gateInt); return; }
+    const left=S.gateRun.endsAt-Date.now();
+    if(left<=0){ failGate('Time expired'); return; }
+    const el=$('gate-timer');
+    if(el){ el.textContent=fmtTime(left); el.classList.toggle('low', left<60000); }
+  },250);
+}
+
+function failGate(reason){
+  const g=GATES.find(x=>x.id===S.gateRun.id);
+  clearInterval(gateInt);
+  S.gateRun=null;
+  S.log.unshift({t:Date.now(),msg:'GATE FAILED — '+g.name+' ('+reason+')',xp:0});
+  save(); sfx.warn();
+  toast(`<b>GATE FAILED.</b> ${reason}. The System expects more of you.`,'red');
+  renderAll();
+}
+
+function clearGate(){
+  const g=GATES.find(x=>x.id===S.gateRun.id);
+  clearInterval(gateInt);
+  S.gateRun=null;
+  S.gateDate=todayStr(); S.gatesCleared++;
+  const reward=boost(g.xp);
+  S.log.unshift({t:Date.now(),msg:'GATE CLEARED — '+g.rank+'-Rank: '+g.name,xp:reward});
+  flash(); burstParticles(40); sfx.done();
+  toast(`<b>GATE CLEARED:</b> ${g.name}`,'gold');
+  save();
+  gainXp(reward,'Gate Clear');
+}
+
+/* ==================== SHADOW ARMY ==================== */
+function renderArmy(){
+  const bonus=$('army-bonus'); if(!bonus) return;
+  bonus.textContent = S.shadows.length
+    ? '◆ SHADOW ARMY BONUS: +'+(S.shadows.length*2)+'% XP ON ALL REWARDS ◆'
+    : '— DEFEAT YOUR LIMITS. SHADOWS AWAIT EXTRACTION —';
+  const grid=$('army-grid'); grid.innerHTML='';
+  SHADOWS.forEach(sh=>{
+    const un=S.shadows.includes(sh.id);
+    const c=document.createElement('div');
+    c.className='shadow-card '+(un?'unlocked':'locked');
+    c.innerHTML=`
+      <span class="sc-icon">${un?sh.icon:'🌑'}</span>
+      <div class="sc-name">${un?sh.name:'???'}</div>
+      <div class="sc-title">${un?sh.title:'Unextracted'}</div>
+      <div class="sc-req">${un?'+2% XP':'ARISES AT LV '+sh.lvl}</div>`;
+    grid.appendChild(c);
+  });
+}
+
+/* ==================== WEEKLY STATS ==================== */
+function lastNDays(n){
+  const out=[];
+  for(let i=n-1;i>=0;i--){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    out.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));
+  }
+  return out;
+}
+function renderStats(){
+  const tiles=$('stat-tiles'); if(!tiles) return;
+  const days=lastNDays(7);
+  const hist=days.map(k=>S.history[k]||{xp:0,reps:{},claimed:false,rest:false});
+  const weekXp=hist.reduce((a,h)=>a+(h.xp||0),0);
+  const daysDone=hist.filter(h=>h.claimed||h.rest).length;
+
+  tiles.innerHTML='';
+  [[weekXp,'XP THIS WEEK'],[daysDone+'/7','DAYS CLEARED'],[S.streak,'STREAK'],[S.gatesCleared,'GATES TOTAL']]
+    .forEach(([n,l])=>{
+      const t=document.createElement('div'); t.className='tile';
+      t.innerHTML=`<div class="tn">${n}</div><div class="tl">${l}</div>`;
+      tiles.appendChild(t);
+    });
+
+  // --- XP bar chart (single series, direct labels, native tooltips) ---
+  const W=560, H=180, slot=W/7;
+  const vals=days.map(k=>(S.history[k]&&S.history[k].xp)||0);
+  const max=Math.max(...vals,1);
+  const WD=['SUN','MON','TUE','WED','THU','FRI','SAT'];
+  let bars='';
+  days.forEach((k,i)=>{
+    const v=vals[i];
+    const bh=Math.max(v>0?Math.round(v/max*(H-52)):2, v>0?3:2);
+    const x=i*slot+(slot-36)/2, y=H-20-bh;
+    const isToday=k===todayStr();
+    const wd=WD[new Date(k+'T12:00:00').getDay()];
+    bars+=`<g class="cbar"><title>${k} — ${v} XP</title>
+      <rect x="${x.toFixed(1)}" y="${y}" width="36" height="${bh}" rx="3"
+        fill="${isToday?'#4dc9ff':'#2b8fd6'}" opacity="${isToday?1:(v>0?.8:.25)}"/>
+      ${v>0?`<text x="${(x+18).toFixed(1)}" y="${y-7}" text-anchor="middle" class="cval">${v}</text>`:''}
+      <text x="${(x+18).toFixed(1)}" y="${H-4}" text-anchor="middle" class="cday${isToday?' t':''}">${wd}</text></g>`;
+  });
+  $('xp-chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="XP earned per day, last 7 days">
+    <line x1="0" y1="${H-20}" x2="${W}" y2="${H-20}" stroke="rgba(77,201,255,.28)" stroke-width="1"/>
+    ${bars}</svg>`;
+
+  // --- completion dots ---
+  const dots=$('dots-row'); dots.innerHTML='';
+  days.forEach((k,i)=>{
+    const h=S.history[k], isToday=k===todayStr();
+    let cls='none', mark='—', tip='No record';
+    if(h&&h.rest){ cls='rest'; mark='R'; tip='Rest day'; }
+    else if(h&&h.claimed){ cls='ok'; mark='✔'; tip='Quest complete'; }
+    else if(isToday){ cls='pending'; mark='●'; tip='In progress'; }
+    else if(h&&(h.xp>0||Object.keys(h.reps).length)){ cls='miss'; mark='✕'; tip='Trained, quest not claimed'; }
+    const cell=document.createElement('div'); cell.className='dot-cell'; cell.title=k+' — '+tip;
+    cell.innerHTML=`<div class="dd">${WD[new Date(k+'T12:00:00').getDay()]}</div><div class="dm ${cls}">${mark}</div>`;
+    dots.appendChild(cell);
+  });
+
+  // --- weekly training volume per exercise ---
+  const vol=$('week-volume'); vol.innerHTML='';
+  const totals=questDefs().map(q=>({q, n:hist.reduce((a,h)=>a+((h.reps&&h.reps[q.id])||0),0)}));
+  const vmax=Math.max(...totals.map(t=>t.n),1);
+  totals.forEach(({q,n})=>{
+    const row=document.createElement('div'); row.className='bar-row'; row.style.marginBottom='8px';
+    row.style.gridTemplateColumns='86px 1fr 90px';
+    row.innerHTML=`<span class="k" style="width:auto">${q.name.toUpperCase()}</span>
+      <div class="bar"><div class="fill q" style="width:${Math.round(n/vmax*100)}%"></div></div>
+      <span class="v">${n} ${q.unit}</span>`;
+    vol.appendChild(row);
+  });
+}
+
+/* ==================== LOG / SETTINGS ==================== */
+function renderLog(){
+  const l=$('log-list'); l.innerHTML='';
+  if(!S.log.length){ l.innerHTML='<div class="empty-note">— NO ACTIVITY RECORDED —</div>'; return; }
+  S.log.slice(0,120).forEach(e=>{
+    const d=new Date(e.t);
+    const row=document.createElement('div'); row.className='log-entry';
+    row.innerHTML=`<span class="when">${d.toLocaleDateString()} ${d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
+      <span style="flex:1">${e.msg}</span>
+      <span class="xp-tag">${e.xp>=0?'+':''}${e.xp} XP</span>`;
+    l.appendChild(row);
+  });
+}
+
+function renderSettings(){
+  const box=$('target-rows'); box.innerHTML='';
+  questDefs().forEach(q=>{
+    const row=document.createElement('div'); row.className='set-row';
+    row.innerHTML=`<label>${q.name} base target (${q.unit})</label><input type="number" min="1" id="tgt-${q.id}" value="${q.base}">`;
+    box.appendChild(row);
+  });
+  $('set-scaling').checked=!!S.scaling;
+  $('set-name').value=S.name;
+}
+
+/* ==================== ACTIONS ==================== */
+$('claim-btn').onclick=()=>{
+  if(S.claimed) return;
+  const reward=boost(120+S.streak*10);
+  S.claimed=true; S.streak++; S.questsDone++;
+  todayHist().claimed=true;
+  S.log.unshift({t:Date.now(),msg:'Daily Quest complete (streak '+S.streak+')',xp:reward});
+  save();
+  flash(); burstParticles(30); sfx.done();
+  toast(`<b>DAILY QUEST COMPLETE.</b> Streak bonus applied.`, 'gold');
+  gainXp(reward,'Daily Quest Reward');
+};
+
+$('rest-btn').onclick=()=>{
+  if(S.claimed || S.restWeek===weekKey()) return;
+  if(!confirm('Use your weekly rest day? Today counts as complete (no XP), streak preserved.')) return;
+  S.claimed=true; S.restWeek=weekKey();
+  const h=todayHist(); h.rest=true; h.claimed=true;
+  S.log.unshift({t:Date.now(),msg:'Rest day — recovery is also training',xp:0});
+  save(); sfx.done();
+  toast('<b>REST DAY AUTHORIZED.</b> Streak preserved. Recover well, Hunter.','gold');
+  renderAll();
+};
+
+$('fl-add').onclick=()=>{
+  const name=$('fl-name').value.trim(), reps=Number($('fl-reps').value);
+  if(!name||!reps||reps<1){ toast('Enter an exercise and rep count.','red'); sfx.warn(); return; }
+  const xp=boost(Math.min(80, Math.max(5, Math.round(reps*0.8))));
+  S.log.unshift({t:Date.now(),msg:'Extra training: '+name+' × '+reps,xp});
+  $('fl-name').value=''; $('fl-reps').value='';
+  save(); gainXp(xp,'Extra Training');
+};
+
+$('save-settings').onclick=()=>{
+  DEFAULT_QUESTS.forEach(q=>{
+    const v=Number($('tgt-'+q.id).value);
+    if(v>=1) S.targets[q.id]=Math.round(v);
+  });
+  S.scaling=$('set-scaling').checked;
+  questDefs().forEach(q=>{ S.progress[q.id]=Math.min(S.progress[q.id]||0, q.target); });
+  const n=$('set-name').value.trim();
+  if(n) S.name=n.toUpperCase();
+  save(); renderAll(); toast('System configuration <b>saved</b>.');
+};
+
+$('reset-all').onclick=()=>{
+  if(!confirm('Reset ALL player data? This cannot be undone.')) return;
+  localStorage.removeItem(SAVE_KEY);
+  location.reload();
+};
+
+/* tabs */
+function switchPage(p){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
+  document.querySelectorAll('.page').forEach(pg=>pg.classList.toggle('active',pg.id==='page-'+p));
+  document.querySelectorAll('#page-'+p+' .sys-window').forEach(w=>{w.classList.remove('win-in');void w.offsetWidth;w.classList.add('win-in');});
+  sfx.open();
+}
+document.querySelectorAll('.tab-btn').forEach(b=>b.onclick=()=>switchPage(b.dataset.page));
+
+/* ==================== INTRO FLOW ==================== */
+const intro=$('intro');
+$('intro-accept').onclick=()=>{
+  const nameStep=$('name-step');
+  if(nameStep.style.display==='none'){
+    sfx.open();
+    $('intro-text').innerHTML='Registration confirmed.<br><br>State your <b>Hunter name</b>:';
+    nameStep.style.display='block';
+    $('intro-accept').textContent='Begin';
+    setTimeout(()=>$('player-name').focus(),50);
+  }else{
+    const n=$('player-name').value.trim();
+    S=freshState();
+    if(n) S.name=n.toUpperCase();
+    save();
+    startApp(true);
+  }
+};
+$('player-name') && ($('player-name').onkeydown=e=>{ if(e.key==='Enter') $('intro-accept').click(); });
+
+function startApp(isNew){
+  intro.querySelector('.sys-window').classList.add('win-out');
+  setTimeout(()=>{
+    intro.style.display='none';
+    document.getElementById('app').style.display='block';
+    checkDayRollover();
+    renderAll();
+    if(isNew){
+      flash(); sfx.done();
+      setTimeout(()=>toast(`Welcome, <b>${S.name}</b>. Complete the <b>Daily Quest</b> to grow stronger.`),500);
+    }
+  },380);
+}
+
+/* ==================== BG PARTICLES ==================== */
+(function(){
+  const c=document.getElementById('bg-canvas'), x=c.getContext('2d');
+  let W,H,pts=[];
+  function resize(){ W=c.width=innerWidth; H=c.height=innerHeight;
+    pts=Array.from({length:Math.min(90,W/14|0)},()=>({
+      x:Math.random()*W, y:Math.random()*H,
+      r:Math.random()*1.8+.4, s:Math.random()*.35+.08,
+      a:Math.random()*.5+.15, ph:Math.random()*Math.PI*2
+    }));
+  }
+  addEventListener('resize',resize); resize();
+  (function tick(t){
+    x.clearRect(0,0,W,H);
+    for(const p of pts){
+      p.y-=p.s; if(p.y<-4){p.y=H+4;p.x=Math.random()*W;}
+      const tw=p.a*(0.6+0.4*Math.sin(t/700+p.ph));
+      x.beginPath(); x.arc(p.x,p.y,p.r,0,7);
+      x.fillStyle=`rgba(90,190,255,${tw})`;
+      x.shadowColor='#4dc9ff'; x.shadowBlur=6;
+      x.fill();
+    }
+    requestAnimationFrame(tick);
+  })(0);
+})();
+
+/* ==================== PWA ==================== */
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+/* ==================== BOOT ==================== */
+(function boot(){
+  const saved=load();
+  if(saved && saved.name){
+    S=saved;
+    // fill any missing fields from newer versions
+    const f=freshState();
+    for(const k in f) if(S[k]===undefined) S[k]=f[k];
+    // migrate old saves: add pull-ups, replace old unreasonable defaults with new ones
+    if(S.targets.pull===undefined){
+      DEFAULT_QUESTS.forEach(q=>{
+        if(S.targets[q.id]===undefined || S.targets[q.id]===OLD_DEFAULT_TARGETS[q.id]) S.targets[q.id]=q.target;
+        if(S.progress[q.id]===undefined) S.progress[q.id]=0;
+      });
+      setTimeout(()=>toast('New quest added: <b>Pull-ups</b>. Daily targets rebalanced.'),1200);
+    }
+    intro.style.display='none';
+    document.getElementById('app').style.display='block';
+    checkDayRollover();
+    // expired gate run from a previous session
+    if(S.gateRun && Date.now()>S.gateRun.endsAt){
+      const g=GATES.find(x=>x.id===S.gateRun.id);
+      S.gateRun=null;
+      S.log.unshift({t:Date.now(),msg:'GATE FAILED — '+(g?g.name:'Unknown')+' (time expired)',xp:0});
+      setTimeout(()=>{ toast('<b>GATE FAILED.</b> The timer expired while you were away.','red'); sfx.warn(); },1500);
+    }
+    // retroactive shadow unlocks for existing hunters
+    checkShadows();
+    save();
+    renderAll();
+    if(S.gateRun) startGateTicker();
+    if(shadowQueue.length) setTimeout(showNextShadow,900);
+  }
+  // else: intro stays visible
+})();
+</script>
+</body>
+</html>
