@@ -363,8 +363,9 @@ body{
 /* ============ SETTINGS ============ */
 .set-row{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;margin-bottom:10px}
 .set-row label{font-size:14px;letter-spacing:.1em;color:var(--text)}
-.set-row input[type=number],.set-row input[type=text]{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--text);
+.set-row input[type=number],.set-row input[type=text],.set-row input[type=time]{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--text);
   font-family:var(--font-ui);font-size:14px;padding:8px 12px;outline:none;text-align:center}
+.set-row input[type=time]{color-scheme:dark}
 .set-row input:focus{border-color:var(--glow)}
 .set-row input[type=checkbox]{width:20px;height:20px;justify-self:end;accent-color:#4dc9ff;cursor:pointer}
 .danger-btn{border-color:var(--danger)!important;color:var(--danger)!important;text-shadow:0 0 8px rgba(255,93,108,.5)}
@@ -642,6 +643,19 @@ body{
           <label>Hunter name</label>
           <input type="text" id="set-name" maxlength="16">
         </div>
+        <div style="font-family:var(--font-title);font-size:11px;letter-spacing:.3em;color:var(--text-dim);margin:22px 0 12px">SYSTEM ALERTS</div>
+        <div class="set-row">
+          <label>Daily quest reminder</label>
+          <input type="checkbox" id="set-remind">
+        </div>
+        <div class="set-row">
+          <label>Reminder time</label>
+          <input type="time" id="set-remind-time">
+        </div>
+        <p class="pwa-note" id="notif-status" style="border-top:none;padding-top:0;margin-top:4px"></p>
+        <div class="quest-footer" style="margin:0 0 8px">
+          <button class="qbtn" id="notif-test" style="padding:9px 20px">SEND TEST ALERT</button>
+        </div>
         <div class="quest-footer" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
           <button class="qbtn" style="padding:11px 26px" id="save-settings">SAVE</button>
           <button class="qbtn danger-btn" style="padding:11px 26px" id="reset-all">RESET PLAYER DATA</button>
@@ -716,6 +730,7 @@ const freshState = () => ({
   streak:0, questsDone:0, lastClaimDate:null,
   log:[], created:Date.now(),
   scaling:true, restWeek:null,
+  remind:false, remindTime:'18:00', lastRemindDate:null,
   history:{},               // 'YYYY-MM-DD' -> {xp, reps:{id:n}, claimed, rest}
   shadows:[],               // unlocked shadow ids
   gateRun:null,             // {id, endsAt, done:[bool]}
@@ -727,7 +742,7 @@ function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.get
 function weekKey(){ const d=new Date(); const off=(d.getDay()+6)%7; const m=new Date(d); m.setDate(d.getDate()-off); return m.getFullYear()+'-'+(m.getMonth()+1)+'-'+m.getDate(); }
 function xpNeeded(lv){ return Math.round(100 * Math.pow(lv, 1.35)); }
 function rankFor(lv){ let r=RANKS[0]; for(const x of RANKS){ if(lv>=x.min) r=x; } return r; }
-function save(){ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }
+function save(){ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); syncReminderState(); }
 function load(){ try{ const raw=localStorage.getItem(SAVE_KEY); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
 function todayHist(){ const t=todayStr(); if(!S.history[t]) S.history[t]={xp:0,reps:{},claimed:false,rest:false}; return S.history[t]; }
 function boost(n){ return Math.round(n * (1 + (S.shadows?S.shadows.length:0)*0.02)); }
@@ -1079,6 +1094,7 @@ function failGate(reason){
   S.log.unshift({t:Date.now(),msg:'GATE FAILED — '+g.name+' ('+reason+')',xp:0});
   save(); sfx.warn();
   toast(`<b>GATE FAILED.</b> ${reason}. The System expects more of you.`,'red');
+  if(document.hidden) notify('ARISE — GATE FAILED', g.name+': '+reason+'. The System expects more of you.', 'arise-gate');
   renderAll();
 }
 
@@ -1212,6 +1228,9 @@ function renderSettings(){
   });
   $('set-scaling').checked=!!S.scaling;
   $('set-name').value=S.name;
+  $('set-remind').checked=!!S.remind && canNotify() && Notification.permission==='granted';
+  $('set-remind-time').value=S.remindTime||'18:00';
+  renderNotifStatus();
 }
 
 /* ==================== ACTIONS ==================== */
@@ -1334,6 +1353,112 @@ function startApp(isNew){
   })(0);
 })();
 
+/* ==================== REMINDERS / NOTIFICATIONS ==================== */
+function canNotify(){ return 'Notification' in window; }
+
+async function notify(title, body, tag){
+  if(!canNotify() || Notification.permission!=='granted') return;
+  const opts={body, tag, icon:'icon.svg', badge:'icon.svg'};
+  try{
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(reg){ await reg.showNotification(title, opts); return; }
+  }catch(e){}
+  try{ new Notification(title, opts); }catch(e){}
+}
+
+/* mirror the bits the service worker needs into IndexedDB (SW can't read localStorage) */
+function syncReminderState(){
+  if(!S || !('indexedDB' in window)) return;
+  try{
+    const req=indexedDB.open('arise-sw',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('kv');
+    req.onsuccess=()=>{
+      const db=req.result;
+      const tx=db.transaction('kv','readwrite');
+      tx.objectStore('kv').put({
+        remind:!!S.remind, time:S.remindTime||'18:00', name:S.name,
+        claimed:!!S.claimed, questDate:S.questDate,
+        lastRemindDate:S.lastRemindDate||null
+      },'reminder');
+      tx.oncomplete=()=>db.close();
+    };
+  }catch(e){}
+}
+
+/* Periodic Background Sync lets the reminder fire even with the app closed
+   (Chromium, installed PWA). Elsewhere the in-page ticker below covers it. */
+async function registerPeriodicSync(){
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    if('periodicSync' in reg) await reg.periodicSync.register('arise-reminder',{minInterval:60*60*1000});
+  }catch(e){}
+}
+
+async function setReminderEnabled(on){
+  if(on){
+    if(!canNotify()){ toast('This browser does not support <b>notifications</b>.','red'); sfx.warn(); return false; }
+    let perm=Notification.permission;
+    if(perm==='default') perm=await Notification.requestPermission();
+    if(perm!=='granted'){ toast('Notification permission <b>denied</b>. Allow notifications in your browser settings.','red'); sfx.warn(); return false; }
+  }
+  S.remind=on; save();
+  if(on){ registerPeriodicSync(); toast('Daily quest reminder <b>armed</b>.'); }
+  return true;
+}
+
+function reminderDue(){
+  if(!S || !S.remind || S.claimed) return false;
+  if(S.lastRemindDate===todayStr()) return false;
+  const [h,m]=(S.remindTime||'18:00').split(':').map(Number);
+  const now=new Date();
+  return now.getHours()*60+now.getMinutes() >= h*60+m;
+}
+setInterval(()=>{
+  if(!S) return;
+  checkDayRollover();
+  if(reminderDue()){
+    S.lastRemindDate=todayStr(); save();
+    notify('ARISE — DAILY QUEST', S.name+', the daily quest is incomplete. Failure will carry a penalty.', 'arise-daily');
+  }
+},30000);
+
+function renderNotifStatus(){
+  const el=$('notif-status'); if(!el) return;
+  if(!canNotify()){ el.innerHTML='<b>Notifications are not supported</b> in this browser.'; return; }
+  if(Notification.permission==='denied'){
+    el.innerHTML='Notifications are <b>blocked</b> for this site. Allow them in your browser settings, then re-enable the reminder.'; return;
+  }
+  if(S.remind && Notification.permission==='granted'){
+    el.innerHTML='If the daily quest is not cleared by <b>'+(S.remindTime||'18:00')+'</b>, the System will notify you. '+
+      ('serviceWorker' in navigator && 'periodicSync' in (window.ServiceWorkerRegistration?ServiceWorkerRegistration.prototype:{})
+        ? 'Works in the background once installed as an app.'
+        : 'Keep the app open in a tab, or install it as an app, for alerts to arrive.');
+    return;
+  }
+  el.innerHTML='Enable the reminder and the System will alert you while the daily quest is still incomplete.';
+}
+
+$('set-remind').onchange=async e=>{
+  const ok=await setReminderEnabled(e.target.checked);
+  if(!ok) e.target.checked=false;
+  renderNotifStatus();
+};
+$('set-remind-time').onchange=e=>{
+  if(!/^\d{2}:\d{2}$/.test(e.target.value)) return;
+  S.remindTime=e.target.value;
+  S.lastRemindDate=null;   // re-arm for today at the new time
+  save(); renderNotifStatus();
+  toast('Reminder time set to <b>'+S.remindTime+'</b>.');
+};
+$('notif-test').onclick=async()=>{
+  if(!canNotify()){ toast('This browser does not support <b>notifications</b>.','red'); sfx.warn(); return; }
+  let perm=Notification.permission;
+  if(perm==='default') perm=await Notification.requestPermission();
+  renderNotifStatus();
+  if(perm!=='granted'){ toast('Notification permission <b>denied</b>.','red'); sfx.warn(); return; }
+  notify('ARISE — SYSTEM TEST', (S?S.name:'Hunter')+', the notification channel is operational.', 'arise-test');
+};
+
 /* ==================== PWA ==================== */
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -1370,6 +1495,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
     save();
     renderAll();
     if(S.gateRun) startGateTicker();
+    if(S.remind) registerPeriodicSync();
     if(shadowQueue.length) setTimeout(showNextShadow,900);
   }
   // else: intro stays visible
